@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Solar System</title>
+    <style>
+        :root {
+            --bg-color: #0b0d17;
+            --text-color: #ffffff;
+            --orbit-color: rgba(255, 255, 255, 0.15);
+            --sun-color: #fdb813;
+            --panel-bg: rgba(20, 24, 35, 0.85);
+            --accent-color: #4da6ff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        /* --- Starfield Background --- */
+        #stars {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            opacity: 0.8;
+            animation: twinkle var(--duration) infinite ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        /* --- Solar System Container --- */
+        .solar-system {
+            position: relative;
+            width: 90vmin;
+            height: 90vmin;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1;
+        }
+
+        /* --- The Sun --- */
+        .sun {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background: radial-gradient(circle, #ffd700, #ff8c00);
+            border-radius: 50%;
+            box-shadow: 0 0 40px #ff8c00, 0 0 80px rgba(255, 140, 0, 0.4);
+            cursor: pointer;
+            z-index: 10;
+            transition: transform 0.3s;
+        }
+
+        .sun:hover {
+            transform: scale(1.1);
+        }
+
+        /* --- Orbits & Planets --- */
+        .orbit {
+            position: absolute;
+            border: 1px solid var(--orbit-color);
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            transition: border-color 0.3s;
+            pointer-events: none; /* Let clicks pass through orbit lines */
+        }
+
+        .orbit-track {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            animation: rotate var(--orbit-speed) linear infinite;
+        }
+
+        .planet {
+            position: absolute;
+            top: 50%;
+            right: 0; /* Places planet on the right edge of orbit */
+            transform: translate(50%, -50%);
+            border-radius: 50%;
+            cursor: pointer;
+            pointer-events: auto;
+            transition: box-shadow 0.3s, transform 0.3s;
+            z-index: 5;
+        }
+
+        .planet:hover {
+            transform: translate(50%, -50%) scale(1.4);
+            box-shadow: 0 0 10px white;
+        }
+
+        /* Rings for Saturn */
+        .planet.saturn::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 160%;
+            height: 40%;
+            border: 2px solid rgba(200, 180, 150, 0.8);
+            border-radius: 50%;
+            transform: translate(-50%, -50%) rotate(-20deg);
+            pointer-events: none;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* --- UI Overlay --- */
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 20;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+
+        h1 {
+            font-weight: 300;
+            letter-spacing: 2px;
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+
+        /* --- Info Panel --- */
+        .info-panel {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            width: 320px;
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);
+            padding: 25px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+            transform: translateY(150%); /* Hidden by default */
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .info-panel.active {
+            transform: translateY(0);
+        }
+
+        .info-panel h2 {
+            margin-bottom: 10px;
+            color: var(--accent-color);
+            font-size: 1.8rem;
+        }
+
+        .info-panel .type {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #ccc;
+            margin-bottom: 15px;
+            display: block;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+            font-size: 0.9rem;
+        }
+
+        .stat-item span {
+            display: block;
+            color: #888;
+            font-size: 0.75rem;
+        }
+
+        .description {
+            font-size: 0.95rem;
+            line-height: 1.5;
+            color: #ddd;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 15px;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 1.2rem;
+            cursor: pointer;
+            opacity: 0.7;
+        }
+        .close-btn:hover { opacity: 1; }
+
+        /* --- Controls --- */
+        .controls {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            pointer-events: auto;
+            background: var(--panel-bg);
+            padding: 15px;
+            border-radius: 50px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .control-btn {
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: background 0.2s;
+        }
+
+        .control-btn:hover {
+            background: var(--accent-color);
+        }
+
+        .hint {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, 150%);
+            font-size: 0.9rem;
+            color: rgba(255,255,255,0.5);
+            pointer-events: none;
+            animation: fadeOut 4s forwards;
+            animation-delay: 2s;
+        }
+
+        @keyframes fadeOut {
+            to { opacity: 0; }
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 600px) {
+            .info-panel {
+                bottom: 0;
+                left: 0;
+                width: 100%;
+                border-radius: 20px 20px 0 0;
+                transform: translateY(100%);
+            }
+            .controls {
+                bottom: auto;
+                top: 20px;
+                right: 20px;
+                padding: 10px;
+            }
+            .solar-system {
+                width: 95vmin;
+                height: 95vmin;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="stars"></div>
+
+    <div class="ui-layer">
+        <header>
+            <h1>SOLAR SYSTEM</h1>
+            <div class="subtitle">Interactive Education</div>
+        </header>
+
+        <div class="hint">Click on a planet to learn more</div>
+
+        <!-- Info Panel -->
+        <div class="info-panel" id="infoPanel">
+            <button class="close-btn" onclick="closePanel()">×</button>
+            <h2 id="planetName">Earth</h2>
+            <span class="type" id="planetType">Terrestrial Planet</span>
+            
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <span>Orbit Period</span>
+                    <strong id="planetYear">365 days</strong>
+                </div>
+                <div class="stat-item">
+                    <span>Gravity</span>
+                    <strong id="planetGravity">9.8 m/s²</strong>
+                </div>
+                <div class="stat-item">
+                    <span>Moons</span>
+                    <strong id="planetMoons">1</strong>
+                </div>
+                <div class="stat-item">
+                    <span>Temp</span>
+                    <strong id="planetTemp">15°C</strong>
+                </div>
+            </div>
+
+            <p class="description" id="planetDesc">
+                Earth is the third planet from the Sun and the only astronomical object known to harbor life.
+            </p>
+        </div>
+
+        <div class="controls">
+            <button class="control-btn" onclick="toggleAnimation()">⏯ Pause/Play</button>
+        </div>
+    </div>
+
+    <div class="solar-system" id="solarSystem">
+        <!-- Sun -->
+        <div class="sun" onclick="showSunInfo()"></div>
+        <!-- Orbits and planets generated by JS -->
+    </div>
+
+    <script>
+        // Planet Data
+        // Note: Sizes and speeds are schematic, not to scale, for visual clarity.
+        const celestialData = [
+            {
+                id: 'mercury',
+                name: 'Mercury',
+                type: 'Terrestrial Planet',
+                color: '#A5A5A5',
+                size: 10,
+                distance: 14, // Percentage from center
+                speed: 4,     // Seconds for one orbit
+                year: '88 days',
+                gravity: '3.7 m/s²',
+                moons: '0',
+                temp: '167°C',
+                desc: "Mercury is the smallest planet in the Solar System and the closest to the Sun. It shrinks slightly as it cools over time."
+            },
+            {
+                id: 'venus',
+                name: 'Venus',
+                type: 'Terrestrial Planet',
+                color: '#E3BB76',
+                size: 18,
+                distance: 20,
+                speed: 7,
+                year: '225 days',
+                gravity: '8.87 m/s²',
+                moons: '0',
+                temp: '464°C',
+                desc: "Venus is the hottest planet in our solar system. Its thick atmosphere traps heat in a runaway greenhouse effect."
+            },
+            {
+                id: 'earth',
+                name: 'Earth',
+                type: 'Terrestrial Planet',
+                color: '#22A6B3',
+                size: 19,
+                distance: 28,
+                speed: 10,
+                year: '365.2 days',
+                gravity: '9.8 m/s²',
+                moons: '1',
+                temp: '15°C',
+                desc: "Our home planet is the only place we know of so far that's inhabited by living things. It's also the only planet with liquid water on the surface."
+            },
+            {
+                id: 'mars',
+                name: 'Mars',
+                type: 'Terrestrial Planet',
+                color: '#EB4D4B',
+                size: 14,
+                distance: 36,
+                speed: 14,
+                year: '687 days',
+                gravity: '3.7 m/s²',
+                moons: '2',
+                temp: '-65°C',
+                desc: "Mars is known as the Red Planet because iron minerals in the Martian soil oxidize, or rust, causing the soil and atmosphere to look red."
+            },
+            {
+                id: 'jupiter',
+                name: 'Jupiter',
+                type: 'Gas Giant',
+                color: '#D1A679',
+                size: 40,
+                distance: 50,
+                speed: 24,
+                year: '12 years',
+                gravity: '24.79 m/s²',
+                moons: '95',
+                temp: '-110°C',
+                desc: "Jupiter is the largest planet in the solar system. The Great Red Spot is a storm that has been raging for hundreds of years."
+            },
+            {
+                id: 'saturn',
+                name: 'Saturn',
+                type: 'Gas Giant',
+                color: '#F4E4B5',
+                size: 35,
+                distance: 65,
+                speed: 35,
+                year: '29 years',
+                gravity: '10.4 m/s²',
+                moons: '146',
+                temp: '-140°C',
+                desc: "Adorned with a dazzling, complex system of icy rings, Saturn is unique in our solar system. It is the only planet less dense than water.",
+                hasRings: true
+            },
+            {
+                id: 'uranus',
+                name: 'Uranus',
+                type: 'Ice Giant',
+                color: '#7DE3F4',
+                size: 24,
+                distance: 78,
+                speed: 50,
+                year: '84 years',
+                gravity: '8.69 m/s²',
+                moons: '27',
+                temp: '-195°C',
+                desc: "Uranus rotates at a nearly 90-degree angle from the plane of its orbit. This unique tilt makes it appear to spin on its side."
+            },
+            {
+                id: 'neptune',
+                name: 'Neptune',
+                type: 'Ice Giant',
+                color: '#3C40C6',
+                size: 23,
+                distance: 90,
+                speed: 65,
+                year: '165 years',
+                gravity: '11.15 m/s²',
+                moons: '14',
+                temp: '-200°C',
+                desc: "Neptune is dark, cold and whipped by supersonic winds. It was the first planet located through mathematical calculations."
+            }
+        ];
+
+        const sunData = {
+            name: 'The Sun',
+            type: 'Yellow Dwarf Star',
+            year: 'N/A',
+            gravity: '274 m/s²',
+            moons: 'N/A',
+            temp: '5,500°C (Surface)',
+            desc: "The Sun is the star at the center of our Solar System. Its gravity holds the solar system together, keeping everything from the biggest planets to the smallest particles of debris in its orbit."
+        };
+
+        const systemContainer = document.getElementById('solarSystem');
+        const infoPanel = document.getElementById('infoPanel');
+        let isPaused = false;
+
+        // 1. Generate Starfield
+        function createStars() {
+            const starContainer = document.getElementById('stars');
+            const starCount = 200;
+
+            for (let i = 0; i < starCount; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                const xy = Math.random() * 100;
+                const duration = Math.random() * 3 + 1;
+                const size = Math.random() * 2 + 1;
+                
+                star.style.left = `${Math.random() * 100}%`;
+                star.style.top = `${Math.random() * 100}%`;
+                star.style.width = `${size}px`;
+                star.style.height = `${size}px`;
+                star.style.setProperty('--duration', `${duration}s`);
+                
+                starContainer.appendChild(star);
+            }
+        }
+
+        // 2. Generate Planets
+        function initSystem() {
+            celestialData.forEach(planet => {
+                // Orbit Container (The line circle)
+                const orbit = document.createElement('div');
+                orbit.className = 'orbit';
+                orbit.style.width = `${planet.distance}%`;
+                orbit.style.height = `${planet.distance}%`;
+                
+                // Track Container (The spinning part)
+                const track = document.createElement('div');
+                track.className = 'orbit-track';
+                track.style.setProperty('--orbit-speed', `${planet.speed}s`);
+                
+                // Planet DOM
+                const pDiv = document.createElement('div');
+                pDiv.className = `planet ${planet.id === 'saturn' ? 'saturn' : ''}`;
+                pDiv.style.backgroundColor = planet.color;
+                pDiv.style.width = `${planet.size}px`;
+                pDiv.style.height = `${planet.size}px`;
+                pDiv.title = planet.name;
+                
+                // Interaction
+                pDiv.onclick = (e) => {
+                    e.stopPropagation(); // Prevent clicking sun/bg
+                    showInfo(planet);
+                };
+
+                // Assemble
+                track.appendChild(pDiv);
+                orbit.appendChild(track);
+                systemContainer.appendChild(orbit);
+            });
+        }
+
+        // 3. UI Functions
+        function showInfo(data) {
+            document.getElementById('planetName').innerText = data.name;
+            document.getElementById('planetType').innerText = data.type;
+            document.getElementById('planetYear').innerText = data.year;
+            document.getElementById('planetGravity').innerText = data.gravity;
+            document.getElementById('planetMoons').innerText = data.moons;
+            document.getElementById('planetTemp').innerText = data.temp;
+            document.getElementById('planetDesc').innerText = data.desc;
+
+            infoPanel.classList.add('active');
+        }
+
+        function showSunInfo() {
+            showInfo(sunData);
+        }
+
+        function closePanel() {
+            infoPanel.classList.remove('active');
+        }
+
+        function toggleAnimation() {
+            isPaused = !isPaused;
+            const tracks = document.querySelectorAll('.orbit-track');
+            tracks.forEach(track => {
+                track.style.animationPlayState = isPaused ? 'paused' : 'running';
+            });
+        }
+
+        // Initialize
+        createStars();
+        initSystem();
+
+        // Close panel if clicking empty space
+        document.body.addEventListener('click', (e) => {
+            if (e.target.tagName === 'BODY' || e.target.id === 'solarSystem') {
+                closePanel();
+            }
+        });
+
+    </script>
+</body>
+</html>
